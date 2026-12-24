@@ -83,7 +83,13 @@ class KafkaOutboxIT : LedgerTestBase() {
     companion object {
         @Container
         @JvmStatic
-        val broker = KafkaContainer("apache/kafka:3.9.0")
+        val broker: KafkaContainer = KafkaContainer("apache/kafka:3.9.0")
+            // Kafka 3.9 also advertises the controller listener and refuses 0.0.0.0 there,
+            // so bind the controller to localhost (it is only used inside the container).
+            .withEnv(
+                "KAFKA_LISTENERS",
+                "PLAINTEXT://0.0.0.0:9092,BROKER://0.0.0.0:9093,CONTROLLER://localhost:9094",
+            )
 
         @JvmStatic
         @DynamicPropertySource
