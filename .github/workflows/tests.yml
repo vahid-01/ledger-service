@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      # The runner has Docker, so the Kafka integration test runs here too.
+      - run: ./gradlew test --console=plain
+      - name: Fail if the Kafka integration test was skipped
+        run: |
+          head -c 400 build/test-results/test/TEST-io.github.vahid01.ledger.KafkaOutboxIT.xml
+          grep -q 'tests="1" skipped="0" failures="0" errors="0"' build/test-results/test/TEST-io.github.vahid01.ledger.KafkaOutboxIT.xml
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-report
+          path: build/reports/tests/test
