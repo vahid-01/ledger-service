@@ -10,13 +10,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       # The runner has Docker, so the Kafka integration test runs here too.
       - run: ./gradlew test --console=plain
+      - name: Report test failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, html, re
+          def esc(t):
+              return t.replace("%", "%25").replace(chr(13), "").replace(chr(10), "%0A")
+          files = glob.glob("build/test-results/test/*.xml")
+          if not files:
+              print("::error title=no test results::the build failed before any test ran")
+          for path in files:
+              text = open(path, encoding="utf-8").read()
+              for case, body in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<(?:failure|error)[^>]*>(.*?)</(?:failure|error)>', text, re.S):
+                  body = html.unescape(body)
+                  causes = [line.strip()[:400] for line in body.splitlines() if line.startswith("Caused by:")]
+                  print(f"::error title={case[:80]}::{esc(body[:600])}")
+                  for cause in causes:
+                      print(f"::error title=cause::{esc(cause)}")
+          PY
       - name: Fail if the Kafka integration test was skipped
         run: |
           head -c 400 build/test-results/test/TEST-io.github.vahid01.ledger.KafkaOutboxIT.xml

@@ -19,7 +19,7 @@ data class OutboxProperties(
     /** Rows claimed per relay pass. */
     val batchSize: Int = 200,
     /** How long one batch may wait for broker acknowledgements. */
-    val sendTimeoutMs: Long = 10_000,
+    val sendTimeoutMs: Long = 30_000,
 )
 
 data class OutboxEvent(val id: Long, val eventId: UUID, val type: String, val key: String, val payload: String)

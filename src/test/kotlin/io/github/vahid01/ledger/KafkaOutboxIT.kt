@@ -2,6 +2,9 @@ package io.github.vahid01.ledger
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import org.apache.kafka.clients.admin.AdminClient
+import org.apache.kafka.clients.admin.AdminClientConfig
+import org.apache.kafka.clients.admin.NewTopic
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -15,6 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.kafka.KafkaContainer
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 
 /**
@@ -35,6 +39,10 @@ class KafkaOutboxIT : LedgerTestBase() {
         val alice = ledger.openAccount("alice", "AUD")
         val posted = (1..20).map { ledger.post(TransferCommand(key(), bank.id, alice.id, it.toLong(), "AUD")).transfer }
         val publisher = KafkaEventPublisher(kafka, props)
+        // Create the topic first: a first send to a missing topic can time out while the broker creates it.
+        AdminClient.create(mapOf<String, Any>(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG to broker.bootstrapServers)).use {
+            it.createTopics(listOf(NewTopic(props.topic, 1, 1.toShort()))).all().get(30, TimeUnit.SECONDS)
+        }
 
         while (relay.relayOnce(publisher) > 0) Unit
         // A second pass must find nothing to send.
